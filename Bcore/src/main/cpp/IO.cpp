@@ -208,6 +208,10 @@ const char *IO::redirectPath(
     if (__path == nullptr) {
         return __path;
     }
+    
+    if (isVirtualPathForSyscall(__path)) {
+        return __path;
+    }
 
 
     static thread_local char result[
@@ -509,20 +513,25 @@ int IO::getRuleCount() {
     );
 }
 
+static char kVirtualRootMarker[
+        IO::MAX_PATH_LEN
+] = {0};
+
 static char kVirtualDataMarker[
         IO::MAX_PATH_LEN
 ] = {0};
 
-bool IO::isVirtualPathForSyscall(
-        const char *path
+static bool matchesMarker(
+        const char *path,
+        const char *marker
 ) {
 
-    if (path == nullptr) {
+    if (path == nullptr || marker == nullptr) {
         return false;
     }
 
     size_t len =
-            strlen(kVirtualDataMarker);
+            strlen(marker);
 
     if (len == 0) {
         return false;
@@ -530,7 +539,7 @@ bool IO::isVirtualPathForSyscall(
 
     if (strncmp(
             path,
-            kVirtualDataMarker,
+            marker,
             len
     ) != 0) {
         return false;
@@ -540,6 +549,20 @@ bool IO::isVirtualPathForSyscall(
             || path[len] == '/';
 }
 
+bool IO::isVirtualPathForSyscall(
+        const char *path
+) {
+
+    return matchesMarker(
+            path,
+            kVirtualRootMarker
+    )
+    ||
+    matchesMarker(
+            path,
+            kVirtualDataMarker
+    );
+}
 /*
  * ------------------------------------------------------------
  * Native IO initialization
@@ -582,66 +605,67 @@ void IO::init(
         return;
     }
 
-    jmethodID getRoot =
-            env->GetStaticMethodID(
-                    envCls,
-                    "getVirtualDataRoot",
-                    "()Ljava/io/File;"
-            );
+    struct {
+        const char *getter;
+        char *buffer;
+    } targets[] = {
+            {"getVirtualRoot",     kVirtualRootMarker},
+            {"getVirtualDataRoot", kVirtualDataMarker}
+    };
 
-    if (getRoot == nullptr) {
-        return;
-    }
+    for (auto &t : targets) {
 
-    jobject rootFile =
-            env->CallStaticObjectMethod(
-                    envCls,
-                    getRoot
-            );
+        jmethodID getter =
+                env->GetStaticMethodID(
+                        envCls,
+                        t.getter,
+                        "()Ljava/io/File;"
+                );
 
-    if (rootFile == nullptr) {
-        return;
-    }
-
-    jstring rootPath =
-            (jstring)
-                    env->CallObjectMethod(
-                            rootFile,
-                            getAbsolutePathMethodId
-                    );
-
-    if (rootPath == nullptr) {
-        return;
-    }
-
-    const char *chars =
-            env->GetStringUTFChars(
-                    rootPath,
-                    nullptr
-            );
-
-    if (chars != nullptr) {
-
-        size_t n =
-                strlen(chars);
-
-        if (n > 0 && n < sizeof(kVirtualDataMarker)) {
-
-            memcpy(
-                    kVirtualDataMarker,
-                    chars,
-                    n + 1
-            );
-
-            ALOGD(
-                    "virtual marker: %s",
-                    kVirtualDataMarker
-            );
+        if (getter == nullptr) {
+            continue;
         }
 
-        env->ReleaseStringUTFChars(
-                rootPath,
-                chars
-        );
+        jobject rootFile =
+                env->CallStaticObjectMethod(
+                        envCls,
+                        getter
+                );
+
+        if (rootFile == nullptr) {
+            continue;
+        }
+
+        jstring rootPath =
+                (jstring)
+                        env->CallObjectMethod(
+                                rootFile,
+                                getAbsolutePathMethodId
+                        );
+
+        if (rootPath == nullptr) {
+            continue;
+        }
+
+        const char *chars =
+                env->GetStringUTFChars(
+                        rootPath,
+                        nullptr
+                );
+
+        if (chars != nullptr) {
+
+            size_t n = strlen(chars);
+
+            if (n > 0 && n < IO::MAX_PATH_LEN) {
+                memcpy(t.buffer, chars, n + 1);
+                ALOGD("%s: %s", t.getter, t.buffer);
+            }
+
+            env->ReleaseStringUTFChars(
+                    rootPath,
+                    chars
+            );
+        }
     }
 }

@@ -1042,22 +1042,28 @@ if (!hostPackage.equals(packageName)
         }
 
         try {
-            if (!cmdlineFile.exists()) {
-                FileOutputStream fos =
-                        new FileOutputStream(cmdlineFile);
+            FileOutputStream fos =
+                    new FileOutputStream(cmdlineFile, false);
 
-                try {
-                    fos.write(
-                            (name + "\0")
-                                    .getBytes(StandardCharsets.UTF_8)
-                    );
-                    fos.flush();
-                } finally {
-                    fos.close();
-                }
-
-                Log.d(TAG, "wrote cmdline: " + name);
+            try {
+                fos.write(
+                        (name + "\0")
+                                .getBytes(StandardCharsets.UTF_8)
+                );
+                fos.flush();
+            } finally {
+                fos.close();
             }
+
+            Log.e(
+                    TAG,
+                    "cmdline -> "
+                            + cmdlineFile.getAbsolutePath()
+                            + " exists="
+                            + cmdlineFile.exists()
+                            + " len="
+                            + cmdlineFile.length()
+            );
         } catch (Throwable t) {
             Log.e(TAG, "cmdline write failed", t);
         }
