@@ -647,6 +647,11 @@ private void copyRawToInternal(Context context) {
     } else {
         Log.d("CopyFile", "File already exists at: " + outFile.getAbsolutePath());
     }
+
+    // Always re-apply. The bit is lost or never set on reinstalls and
+    // the exec path depends on it.
+    outFile.setExecutable(true, false);
+    outFile.setReadable(true, false);
 }
 
 
@@ -664,21 +669,46 @@ private void ExecuteElf(String shell) {
     }
 }
 
-public void excpp(String path) {
+public void excpp(String pathWithArgs) {
     try {
-        // Full path → /data/data/<package>/blackbox/cache/<file>
-        String fullPath = sContext.getDataDir() + path;
+        // pathWithArgs arrives as "/blackbox/cache/temp 992"
+        String[] parts = pathWithArgs.trim().split("\\s+");
 
-        // Normal exec
-        ExecuteElf("chmod 777 " + fullPath);
-        ExecuteElf(fullPath);
+        File elf = new File(sContext.getDataDir(), parts[0]);
 
-        // Root exec (optional, if normal fails)
-      //  ExecuteElf("su -c chmod 777 " + fullPath);
-     //   ExecuteElf("su -c " + fullPath);
+        if (!elf.exists()) {
+            Log.e(TAG, "excpp: missing " + elf.getAbsolutePath());
+            return;
+        }
+
+        elf.setExecutable(true, false);
+        elf.setReadable(true, false);
+
+        /*
+         * chmod must finish before exec. Runtime.exec is async and the
+         * exec used to race it, producing EACCES.
+         */
+        try {
+            Process chmod = new ProcessBuilder(
+                    "/system/bin/chmod", "0755", elf.getAbsolutePath()
+            ).redirectErrorStream(true).start();
+            chmod.waitFor();
+        } catch (Throwable t) {
+            Log.e(TAG, "excpp chmod failed", t);
+        }
+
+        List<String> cmd = new ArrayList<>();
+        cmd.add(elf.getAbsolutePath());
+        for (int i = 1; i < parts.length; i++) {
+            cmd.add(parts[i]);
+        }
+
+        new ProcessBuilder(cmd).redirectErrorStream(true).start();
+
+        Log.d(TAG, "excpp started: " + elf.getAbsolutePath());
 
     } catch (Exception e) {
-        e.printStackTrace();
+        Log.e(TAG, "excpp failed", e);
     }
 }
 
