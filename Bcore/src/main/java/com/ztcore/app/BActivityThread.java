@@ -328,6 +328,11 @@ public synchronized void handleBindApplication(String str, String str2) {
                 BlackBoxCore.getBPackageManager().getPackageInfo(str, 8, getUserId());
         ApplicationInfo applicationInfo = packageInfo.applicationInfo;
 
+        // Keep ApplicationInfo.uid consistent with getuid()/stat().st_uid.
+        if (applicationInfo != null) {
+            applicationInfo.uid = BlackBoxCore.getHostUid();
+        }
+
         if (packageInfo.providers == null) {
             packageInfo.providers = new ProviderInfo[0];
         }
@@ -370,6 +375,10 @@ public synchronized void handleBindApplication(String str, String str2) {
         }
 
         IOCore.get().enableRedirect(createPackageContext);
+
+        // Install the trap filter before the game's native code loads,
+        // not after onCreate.
+        NativeCore.init_seccomp();
 
         AppBindData appBindData = new AppBindData();
         appBindData.appInfo = applicationInfo;
@@ -470,7 +479,6 @@ public synchronized void handleBindApplication(String str, String str2) {
     // }
 // }
                 
-            NativeCore.init_seccomp();
             HookManager.get().checkEnv(HCallbackProxy.class);
 
         } catch (Exception e) {

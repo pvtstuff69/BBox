@@ -18,12 +18,22 @@ import com.ztcore.utils.compat.BuildCompat;
  * 此处无Bug
  */
 public class AppSystemEnv {
+    private static final List<String> sClonerPackages = new ArrayList<>();
     private static final List<String> sSystemPackages = new ArrayList<>();
     private static final List<String> sSuPackages = new ArrayList<>();
     private static final List<String> sXposedPackages = new ArrayList<>();
     private static final List<String> sPreInstallPackages = new ArrayList<>();
 
     static {
+        sClonerPackages.add("com.zero.test");
+        sClonerPackages.add("com.lbe.parallel");
+        sClonerPackages.add("com.excelliance.multiaccounts");
+        sClonerPackages.add("io.va.exposed");
+        sClonerPackages.add("com.vmos.pro");
+        sClonerPackages.add("com.waxmoon.maameow");
+        sClonerPackages.add("top.niunaijun.blackbox");
+        sClonerPackages.add("com.pd.parallet");
+        
         sSystemPackages.add("android");
         sSystemPackages.add("com.google.android.webview");
         sSystemPackages.add("com.google.android.webview.dev");
@@ -59,6 +69,12 @@ public class AppSystemEnv {
         sXposedPackages.add("de.robv.android.xposed.installer");
         
     }
+    
+    
+    
+    public static boolean isClonerPackage(String packageName) {
+        return packageName != null && sClonerPackages.contains(packageName);
+    }
 
     public static boolean isOpenPackage(String packageName) {
         return sSystemPackages.contains(packageName);
@@ -80,4 +96,5 @@ public class AppSystemEnv {
     public static List<String> getPreInstallPackages() {
         return sPreInstallPackages;
     }
+    
 }

@@ -105,11 +105,8 @@ public class OsStub extends ClassInvocationStub {
     private static int getFakeUid(int callUid) {
         if (callUid > 0 && callUid <= Process.FIRST_APPLICATION_UID)
             return callUid;
-//            Log.d(TAG, "getuid: " + BActivityThread.getAppPackageName() + ", " + BActivityThread.getAppUid());
-        if (BActivityThread.isThreadInit() && BActivityThread.currentActivityThread().isInit()) {
-            return BActivityThread.getBAppId();
-        } else {
-            return BlackBoxCore.getHostUid();
-        }
+        // Must match getuid() above, otherwise getuid() and stat().st_uid
+        // contradict each other and the mismatch is trivially detectable.
+        return BlackBoxCore.getHostUid();
     }
 }

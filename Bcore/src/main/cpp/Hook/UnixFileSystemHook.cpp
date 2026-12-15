@@ -103,21 +103,37 @@ HOOK_JNI(jboolean, setReadOnly0, JNIEnv *env, jobject obj, jobject file) {
  * Method:    getSpace0
  * Signature: (Ljava/io/File;I)J
  */
-HOOK_JNI(jboolean, getSpace0, JNIEnv *env, jobject obj, jobject file, jint t) {
+HOOK_JNI(jlong, getSpace0, JNIEnv *env, jobject obj, jobject file, jint t) {
     jobject redirect = IO::redirectPath(env, file);
     return orig_getSpace0(env, obj, redirect, t);
 }
 
-void UnixFileSystemHook::init(JNIEnv *env) {
+// void UnixFileSystemHook::init(JNIEnv *env) {
+    // const char *className = "java/io/UnixFileSystem";
+  // //  JniHook::HookJniFun(env, className, "canonicalize0", "(Ljava/lang/String;)Ljava/lang/String;",
+        // //                (void *) new_canonicalize0, (void **) (&orig_canonicalize0), false);
+// //    JniHook::HookJniFun(env, className, "getBooleanAttributes0", "(Ljava/lang/String;)I",
+// //                        (void *) new_getBooleanAttributes0,
+// //                        (void **) (&orig_getBooleanAttributes0), false);
+    // JniHook::HookJniFun(env, className, "getLastModifiedTime0", "(Ljava/io/File;)J",
+
+                        
+                        
+                        
+                        
+   void UnixFileSystemHook::init(JNIEnv *env) {
     const char *className = "java/io/UnixFileSystem";
-  //  JniHook::HookJniFun(env, className, "canonicalize0", "(Ljava/lang/String;)Ljava/lang/String;",
-        //                (void *) new_canonicalize0, (void **) (&orig_canonicalize0), false);
-//    JniHook::HookJniFun(env, className, "getBooleanAttributes0", "(Ljava/lang/String;)I",
-//                        (void *) new_getBooleanAttributes0,
-//                        (void **) (&orig_getBooleanAttributes0), false);
+    JniHook::HookJniFun(env, className, "canonicalize0", "(Ljava/lang/String;)Ljava/lang/String;",
+                        (void *) new_canonicalize0, (void **) (&orig_canonicalize0), false);
+    JniHook::HookJniFun(env, className, "getBooleanAttributes0", "(Ljava/lang/String;)I",
+                        (void *) new_getBooleanAttributes0,
+                        (void **) (&orig_getBooleanAttributes0), false);
     JniHook::HookJniFun(env, className, "getLastModifiedTime0", "(Ljava/io/File;)J",
-                        (void *) new_getLastModifiedTime0, (void **) (&orig_getLastModifiedTime0),
+                                                (void *) new_getLastModifiedTime0, (void **) (&orig_getLastModifiedTime0),
                         false);
+                        
+                        
+ 
     JniHook::HookJniFun(env, className, "setPermission0", "(Ljava/io/File;IZZ)Z",
                         (void *) new_setPermission0, (void **) (&orig_setPermission0), false);
     JniHook::HookJniFun(env, className, "createFileExclusively0", "(Ljava/lang/String;)Z",

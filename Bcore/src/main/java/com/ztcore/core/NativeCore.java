@@ -29,10 +29,14 @@ public class NativeCore {
         );
 
         if (libFile.exists()) {
-            System.load(libFile.getAbsolutePath());
+            // Load through a memfd so no host-data path lands in /proc/self/maps.
+            if (!loadFromMemfd(libFile.getAbsolutePath())) {
+                System.load(libFile.getAbsolutePath());
+            }
         }
-        
     }
+
+    public static native boolean loadFromMemfd(String path);
 
     public static native void init(int apiLevel);
 

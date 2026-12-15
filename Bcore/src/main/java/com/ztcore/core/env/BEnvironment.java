@@ -65,7 +65,7 @@ public class BEnvironment {
      *
      * Example:
      *
-     * /data/user/0/com.zero.trace/virtual-data/
+     * /data/user/0/com.zero.test/virtual-data/
      *     data/user/0/com.pubg.imobile/
      */
     private static final File sVirtualDataRoot =
@@ -403,14 +403,14 @@ public class BEnvironment {
      * Correct behavior:
      *
      * Host:
-     *     /data/user/0/com.zero.trace/
+     *     /data/user/0/com.zero.test/
      *
      * Clone:
-     *     /data/user/0/com.zero.trace/virtual-data/
+     *     /data/user/0/com.zero.test/virtual-data/
      *         data/user/0/com.pubg.imobile/
      *
      * Clone:
-     *     /data/user/0/com.zero.trace/virtual-data/
+     *     /data/user/0/com.zero.test/virtual-data/
      *         data/user/0/com.example.app/
      */
     public static File getDataDir(

@@ -29,11 +29,24 @@
 #include <linux/filter.h>
 #include <linux/seccomp.h>
 #include <ucontext.h>
+
+ 
+#include <unistd.h>
+#include <fcntl.h>
+#include <dlfcn.h> 
+
+
+
 #define LOG_TAG "BthreadMain"
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__)
 
 #define SECMAGIC 0xdeadbeef
-
+#ifndef __NR_faccessat2
+#define __NR_faccessat2 439
+#endif
+#ifndef __NR_statx
+#define __NR_statx 291
+#endif
 struct {
 
     JavaVM *vm;
@@ -663,217 +676,67 @@ void sig_callback(
      * openat
      * ========================================================
      */
-    if (syscall_number == __NR_openat) {
-
-        int dirfd =
-                static_cast<int>(
-                        arg1
-                );
-
-
-        const char *pathname =
-                reinterpret_cast<const char *>(
-                        arg2
-                );
-
-
-        int flags =
-                static_cast<int>(
-                        arg3
-                );
-
-
-        int mode =
-                static_cast<int>(
-                        arg4
-                );
-
-
-        /*
-         * Fixed stack buffer.
-         *
-         * No dynamic allocation.
-         */
-        char redirectedPath[
-                IO::MAX_PATH_LEN
-        ];
-
-
-        const char *finalPath =
-                pathname;
-
-
-        /*
-         * Redirect only if the pathname actually matches a native
-         * rule.
-         */
-        if (IO::redirectPathForSyscall(
-                pathname,
-                redirectedPath,
-                sizeof(redirectedPath)
-        )) {
-
-            finalPath =
-                    redirectedPath;
-        }
-
-
-#if defined(__aarch64__)
-
-        context->uc_mcontext.regs[0] =
-                OriSyscall(
-                        __NR_openat,
-                        static_cast<uint64_t>(
-                                dirfd
-                        ),
-                        reinterpret_cast<uint64_t>(
-                                finalPath
-                        ),
-                        static_cast<uint64_t>(
-                                flags
-                        ),
-                        static_cast<uint64_t>(
-                                mode
-                        ),
-                        static_cast<uint64_t>(
-                                SECMAGIC
-                        ),
-                        static_cast<uint64_t>(
-                                SECMAGIC
-                        )
-                );
-
-#elif defined(__arm__)
-
-        context->uc_mcontext.arm_r0 =
-                OriSyscall(
-                        __NR_openat,
-                        static_cast<uint32_t>(
-                                dirfd
-                        ),
-                        reinterpret_cast<uint32_t>(
-                                finalPath
-                        ),
-                        static_cast<uint32_t>(
-                                flags
-                        ),
-                        static_cast<uint32_t>(
-                                mode
-                        ),
-                        static_cast<uint32_t>(
-                                SECMAGIC
-                        ),
-                        static_cast<uint32_t>(
-                                SECMAGIC
-                        )
-                );
-
-#endif
-
-
-        return;
-    }
-
-
-    /*
-     * ========================================================
-     * mkdirat
-     * ========================================================
-     *
-     * Native directory creation can otherwise bypass the
-     * Java UnixFileSystem hook.
+/*
+     * Every trapped syscall carries the path in args[1].
      */
-    if (syscall_number == __NR_mkdirat) {
+    switch (syscall_number) {
 
-        int dirfd =
-                static_cast<int>(
-                        arg1
-                );
+        case __NR_openat:
+        case __NR_mkdirat:
+        case __NR_faccessat:
+        case __NR_faccessat2:
+        case __NR_newfstatat:
+        case __NR_statx:
+        case __NR_readlinkat:
+            break;
 
+        default:
+            return;
+    }
 
-        const char *pathname =
-                reinterpret_cast<const char *>(
-                        arg2
-                );
+    const char *pathname =
+            reinterpret_cast<const char *>(arg2);
 
+    char redirectedPath[IO::MAX_PATH_LEN];
 
-        int mode =
-                static_cast<int>(
-                        arg3
-                );
+    const char *finalPath =
+            pathname;
 
-
-        char redirectedPath[
-                IO::MAX_PATH_LEN
-        ];
-
-
-        const char *finalPath =
-                pathname;
-
-
-        if (IO::redirectPathForSyscall(
-                pathname,
-                redirectedPath,
-                sizeof(redirectedPath)
-        )) {
-
-            finalPath =
-                    redirectedPath;
-        }
-
+    if (IO::redirectPathForSyscall(
+            pathname,
+            redirectedPath,
+            sizeof(redirectedPath)
+    )) {
+        finalPath = redirectedPath;
+    }
 
 #if defined(__aarch64__)
 
-        context->uc_mcontext.regs[0] =
-                OriSyscall(
-                        __NR_mkdirat,
-                        static_cast<uint64_t>(
-                                dirfd
-                        ),
-                        reinterpret_cast<uint64_t>(
-                                finalPath
-                        ),
-                        static_cast<uint64_t>(
-                                mode
-                        ),
-                        0,
-                        static_cast<uint64_t>(
-                                SECMAGIC
-                        ),
-                        static_cast<uint64_t>(
-                                SECMAGIC
-                        )
-                );
+    context->uc_mcontext.regs[0] =
+            OriSyscall(
+                    syscall_number,
+                    static_cast<uint64_t>(arg1),
+                    reinterpret_cast<uint64_t>(finalPath),
+                    static_cast<uint64_t>(arg3),
+                    static_cast<uint64_t>(arg4),
+                    static_cast<uint64_t>(SECMAGIC),
+                    static_cast<uint64_t>(SECMAGIC)
+            );
 
 #elif defined(__arm__)
 
-        context->uc_mcontext.arm_r0 =
-                OriSyscall(
-                        __NR_mkdirat,
-                        static_cast<uint32_t>(
-                                dirfd
-                        ),
-                        reinterpret_cast<uint32_t>(
-                                finalPath
-                        ),
-                        static_cast<uint32_t>(
-                                mode
-                        ),
-                        0,
-                        static_cast<uint32_t>(
-                                SECMAGIC
-                        ),
-                        static_cast<uint32_t>(
-                                SECMAGIC
-                        )
-                );
+    context->uc_mcontext.arm_r0 =
+            OriSyscall(
+                    syscall_number,
+                    static_cast<uint32_t>(arg1),
+                    reinterpret_cast<uint32_t>(finalPath),
+                    static_cast<uint32_t>(arg3),
+                    static_cast<uint32_t>(arg4),
+                    static_cast<uint32_t>(SECMAGIC),
+                    static_cast<uint32_t>(SECMAGIC)
+            );
 
 #endif
-
-
-        return;
-    }
 
 
     /*
@@ -897,6 +760,88 @@ void init_seccomp(
 ALOGE("### INIT_SECCOMP CALLED ###");
 
 
+// struct sock_filter filter[] = {
+
+    // BPF_STMT(
+            // BPF_LD | BPF_W | BPF_ABS,
+            // offsetof(
+                    // struct seccomp_data,
+                    // nr
+            // )
+    // ),
+
+    // /*
+     // * ========================================================
+     // * openat
+     // * ========================================================
+     // */
+    // BPF_JUMP(
+            // BPF_JMP | BPF_JEQ | BPF_K,
+            // __NR_openat,
+            // 2,
+            // 0
+    // ),
+
+    // /*
+     // * ========================================================
+     // * mkdirat
+     // * ========================================================
+     // */
+    // BPF_JUMP(
+            // BPF_JMP | BPF_JEQ | BPF_K,
+            // __NR_mkdirat,
+            // 1,
+            // 0
+    // ),
+
+    // /*
+     // * Everything else is allowed.
+     // */
+    // BPF_STMT(
+            // BPF_RET | BPF_K,
+            // SECCOMP_RET_ALLOW
+    // ),
+
+    // /*
+     // * ========================================================
+     // * Check SECMAGIC
+     // * ========================================================
+     // */
+    // BPF_STMT(
+            // BPF_LD | BPF_W | BPF_ABS,
+            // offsetof(
+                    // struct seccomp_data,
+                    // args[4]
+            // )
+    // ),
+
+    // BPF_JUMP(
+            // BPF_JMP | BPF_JEQ | BPF_K,
+            // SECMAGIC,
+            // 1,
+            // 0
+    // ),
+
+    // /*
+     // * Normal openat/mkdirat:
+     // * send to SIGSYS handler.
+     // */
+    // BPF_STMT(
+            // BPF_RET | BPF_K,
+            // SECCOMP_RET_TRAP
+    // ),
+
+    // /*
+     // * OriSyscall() reissued syscall:
+     // * allow it directly.
+     // */
+    // BPF_STMT(
+            // BPF_RET | BPF_K,
+            // SECCOMP_RET_ALLOW
+    // )
+// };
+
+
 struct sock_filter filter[] = {
 
     BPF_STMT(
@@ -907,48 +852,26 @@ struct sock_filter filter[] = {
             )
     ),
 
-    /*
-     * ========================================================
-     * openat
-     * ========================================================
-     */
-    BPF_JUMP(
-            BPF_JMP | BPF_JEQ | BPF_K,
-            __NR_openat,
-            2,
-            0
-    ),
+    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, __NR_openat,      7, 0),
+    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, __NR_mkdirat,     6, 0),
+    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, __NR_faccessat,   5, 0),
+    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, __NR_faccessat2,  4, 0),
+    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, __NR_newfstatat,  3, 0),
+    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, __NR_statx,       2, 0),
+    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, __NR_readlinkat,  1, 0),
 
-    /*
-     * ========================================================
-     * mkdirat
-     * ========================================================
-     */
-    BPF_JUMP(
-            BPF_JMP | BPF_JEQ | BPF_K,
-            __NR_mkdirat,
-            1,
-            0
-    ),
-
-    /*
-     * Everything else is allowed.
-     */
+    /* Not interesting. */
     BPF_STMT(
             BPF_RET | BPF_K,
             SECCOMP_RET_ALLOW
     ),
 
-    /*
-     * ========================================================
-     * Check SECMAGIC
-     * ========================================================
-     */
+    /* args[5] is unused by every trapped syscall, so it carries the magic. */
     BPF_STMT(
             BPF_LD | BPF_W | BPF_ABS,
             offsetof(
                     struct seccomp_data,
-                    args[4]
+                    args[5]
             )
     ),
 
@@ -959,24 +882,18 @@ struct sock_filter filter[] = {
             0
     ),
 
-    /*
-     * Normal openat/mkdirat:
-     * send to SIGSYS handler.
-     */
     BPF_STMT(
             BPF_RET | BPF_K,
             SECCOMP_RET_TRAP
     ),
 
-    /*
-     * OriSyscall() reissued syscall:
-     * allow it directly.
-     */
     BPF_STMT(
             BPF_RET | BPF_K,
             SECCOMP_RET_ALLOW
     )
 };
+
+
 
 
 
@@ -1235,6 +1152,66 @@ struct sock_filter filter[] = {
     );
 }
 
+jboolean loadFromMemfd(
+        JNIEnv *env,
+        jclass clazz,
+        jstring path
+) {
+
+    if (env == nullptr || path == nullptr) {
+        return JNI_FALSE;
+    }
+
+    const char *chars =
+            env->GetStringUTFChars(path, nullptr);
+
+    if (chars == nullptr) {
+        return JNI_FALSE;
+    }
+
+    int in = open(chars, O_RDONLY | O_CLOEXEC);
+
+    env->ReleaseStringUTFChars(path, chars);
+
+    if (in < 0) {
+        return JNI_FALSE;
+    }
+
+    int fd = static_cast<int>(syscall(__NR_memfd_create, "libmain.so", 0));
+
+    if (fd < 0) {
+        close(in);
+        return JNI_FALSE;
+    }
+
+    char buf[16384];
+
+    ssize_t n;
+
+    while ((n = read(in, buf, sizeof(buf))) > 0) {
+        ssize_t off = 0;
+        while (off < n) {
+            ssize_t w = write(fd, buf + off, static_cast<size_t>(n - off));
+            if (w <= 0) break;
+            off += w;
+        }
+    }
+
+    close(in);
+
+    char proc[64];
+    snprintf(proc, sizeof(proc), "/proc/self/fd/%d", fd);
+
+    void *handle = dlopen(proc, RTLD_NOW);
+
+    if (handle == nullptr) {
+        ALOGE("memfd dlopen failed: %s", dlerror());
+        close(fd);
+        return JNI_FALSE;
+    }
+
+    return JNI_TRUE;
+}
 
 /*
  * ============================================================
@@ -1283,7 +1260,13 @@ static JNINativeMethod gMethods[] = {
                 "MundoSdk",
                 "()Ljava/lang/String;",
                 (void *) MundoSdk
-        }
+        },
+        
+        {
+                "loadFromMemfd",
+                "(Ljava/lang/String;)Z",
+                (void *) loadFromMemfd
+        },
 };
 
 

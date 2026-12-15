@@ -56,13 +56,13 @@ static volatile sig_atomic_t relocate_rule_count = 0;
  *
  * VALID:
  *
- * /data/user/0/com.zero.trace
- * /data/user/0/com.zero.trace/files
+ * /data/user/0/com.zero.test
+ * /data/user/0/com.zero.test/files
  *
  * INVALID:
  *
- * /data/user/0/com.zero.trace_backup
- * /data/user/0/com.zero.trace2
+ * /data/user/0/com.zero.test_backup
+ * /data/user/0/com.zero.test2
  */
 static bool isPathPrefix(
         const char *path,
@@ -509,8 +509,9 @@ int IO::getRuleCount() {
     );
 }
 
-static const char kVirtualDataMarker[] =
-        "/data/user/0/com.zero.trace/virtual-data";
+static char kVirtualDataMarker[
+        IO::MAX_PATH_LEN
+] = {0};
 
 bool IO::isVirtualPathForSyscall(
         const char *path
@@ -521,7 +522,11 @@ bool IO::isVirtualPathForSyscall(
     }
 
     size_t len =
-            sizeof(kVirtualDataMarker) - 1;
+            strlen(kVirtualDataMarker);
+
+    if (len == 0) {
+        return false;
+    }
 
     if (strncmp(
             path,
@@ -548,17 +553,14 @@ void IO::init(
         return;
     }
 
-
     jclass tmpFile =
             env->FindClass(
                     "java/io/File"
             );
 
-
     if (tmpFile == nullptr) {
         return;
     }
-
 
     getAbsolutePathMethodId =
             env->GetMethodID(
@@ -566,4 +568,80 @@ void IO::init(
                     "getAbsolutePath",
                     "()Ljava/lang/String;"
             );
+
+    /*
+     * Resolve the virtual data root at runtime instead of
+     * hardcoding the host package and user 0.
+     */
+    jclass envCls =
+            env->FindClass(
+                    "com/ztcore/core/env/BEnvironment"
+            );
+
+    if (envCls == nullptr) {
+        return;
+    }
+
+    jmethodID getRoot =
+            env->GetStaticMethodID(
+                    envCls,
+                    "getVirtualDataRoot",
+                    "()Ljava/io/File;"
+            );
+
+    if (getRoot == nullptr) {
+        return;
+    }
+
+    jobject rootFile =
+            env->CallStaticObjectMethod(
+                    envCls,
+                    getRoot
+            );
+
+    if (rootFile == nullptr) {
+        return;
+    }
+
+    jstring rootPath =
+            (jstring)
+                    env->CallObjectMethod(
+                            rootFile,
+                            getAbsolutePathMethodId
+                    );
+
+    if (rootPath == nullptr) {
+        return;
+    }
+
+    const char *chars =
+            env->GetStringUTFChars(
+                    rootPath,
+                    nullptr
+            );
+
+    if (chars != nullptr) {
+
+        size_t n =
+                strlen(chars);
+
+        if (n > 0 && n < sizeof(kVirtualDataMarker)) {
+
+            memcpy(
+                    kVirtualDataMarker,
+                    chars,
+                    n + 1
+            );
+
+            ALOGD(
+                    "virtual marker: %s",
+                    kVirtualDataMarker
+            );
+        }
+
+        env->ReleaseStringUTFChars(
+                rootPath,
+                chars
+        );
+    }
 }

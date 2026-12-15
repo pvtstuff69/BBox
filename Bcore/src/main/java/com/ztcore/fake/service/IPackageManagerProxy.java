@@ -207,7 +207,9 @@ public static class GetPackageInfo extends MethodHook {
     @Override
     protected Object hook(Object who, Method method, Object[] args) throws Throwable {
         String pkg = (String) args[0];
-
+if (AppSystemEnv.isClonerPackage(pkg)) {
+            throw new PackageManager.NameNotFoundException(pkg);
+        }
         // ✅ Twitter / X / Facebook → REAL SYSTEM
         if ("com.twitter.android".equals(pkg)
                 || "com.x.android".equals(pkg)
@@ -374,7 +376,11 @@ public static class GetApplicationInfo extends MethodHook {
                         MethodParameterUtils.toInt(args[1]),
                         BActivityThread.getUserId());
 
-        return info != null ? info : method.invoke(who, args);
+        if (info != null) {
+            info.uid = BlackBoxCore.getHostUid();
+            return info;
+        }
+        return method.invoke(who, args);
     }
 }
 
