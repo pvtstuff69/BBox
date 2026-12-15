@@ -19,6 +19,9 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+import java.io.FileOutputStream;
+import java.nio.charset.StandardCharsets;
+
 import org.lsposed.lsparanoid.Obfuscate;
 
 @Obfuscate
@@ -26,7 +29,7 @@ import org.lsposed.lsparanoid.Obfuscate;
 public class IOCore {
 
     public static final String TAG = "IOCore";
-
+    private static final boolean LOG_REDIRECT = false;
     private static final IOCore sIOCore =
             new IOCore();
 
@@ -314,7 +317,8 @@ public class IOCore {
                     mRedirectMap.get(key);
 
 
-            if (!TextUtils.isEmpty(redirect)) {
+            if (!TextUtils.isEmpty(redirect)
+                    && !key.equals(redirect)) {
 
                 path =
                         path.replace(
@@ -323,13 +327,15 @@ public class IOCore {
                         );
 
 
-                Log.d(
-                        TAG,
-                        "Redirecting path: "
-                                + key
-                                + " -> "
-                                + redirect
-                );
+                if (LOG_REDIRECT) {
+                    Log.d(
+                            TAG,
+                            "Redirecting path: "
+                                    + key
+                                    + " -> "
+                                    + redirect
+                    );
+                }
             }
         }
 
@@ -992,42 +998,85 @@ if (!hostPackage.equals(packageName)
             Map<String, String> rule
     ) {
 
-        int appPid =
-                BActivityThread.getAppPid();
-
-
         int pid =
                 Process.myPid();
 
+        /*
+         * bpid is not always populated yet. Fall back to the real pid
+         * so the directory is never "proc/0".
+         */
+        int appPid =
+                BActivityThread.getAppPid();
 
-        String selfProc =
-                "/proc/self/";
-
-
-        String proc =
-                "/proc/"
-                        + pid
-                        + "/";
-
+        if (appPid <= 0) {
+            appPid = pid;
+        }
 
         File procDir =
                 BEnvironment.getProcDir(
                         appPid
                 );
 
-
-        String cmdline =
+        File cmdlineFile =
                 new File(
                         procDir,
                         "cmdline"
-                ).getAbsolutePath();
+                );
 
+        /*
+         * The external temp ELF writes this file, but only after the
+         * redirect is already live. Create it now so the first openat
+         * does not return ENOENT.
+         *
+         * /proc/<pid>/cmdline format: argv joined by NUL, trailing NUL.
+         */
+        String name =
+                BActivityThread.getAppProcessName();
+
+        if (TextUtils.isEmpty(name)) {
+            name = BActivityThread.getAppPackageName();
+        }
+
+        if (TextUtils.isEmpty(name)) {
+            name = "com.pubg.imobile";
+        }
+
+        try {
+            if (!cmdlineFile.exists()) {
+                FileOutputStream fos =
+                        new FileOutputStream(cmdlineFile);
+
+                try {
+                    fos.write(
+                            (name + "\0")
+                                    .getBytes(StandardCharsets.UTF_8)
+                    );
+                    fos.flush();
+                } finally {
+                    fos.close();
+                }
+
+                Log.d(TAG, "wrote cmdline: " + name);
+            }
+        } catch (Throwable t) {
+            Log.e(TAG, "cmdline write failed", t);
+        }
+
+        String selfProc =
+                "/proc/self/";
+
+        String proc =
+                "/proc/"
+                        + pid
+                        + "/";
+
+        String cmdline =
+                cmdlineFile.getAbsolutePath();
 
         rule.put(
                 proc + "cmdline",
                 cmdline
         );
-
 
         rule.put(
                 selfProc + "cmdline",
