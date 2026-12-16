@@ -251,20 +251,20 @@ void nativeHook(
         JNIEnv *env
 ) {
 
-    BaseHook::init(env);
+    // BaseHook::init(env);
 
-    UnixFileSystemHook::init(env);
+    // UnixFileSystemHook::init(env);
 
-    VMClassLoaderHook::init(env);
+    // VMClassLoaderHook::init(env);
 
-    /*
-     * RuntimeHook remains disabled, as in your original code.
-     */
-    // RuntimeHook::init(env);
+    // /*
+     // * RuntimeHook remains disabled, as in your original code.
+     // */
+    // // RuntimeHook::init(env);
 
-    BinderHook::init(env);
+    // BinderHook::init(env);
 
-    DexFileHook::init(env);
+    // DexFileHook::init(env);
 }
 
 
