@@ -101,19 +101,42 @@ public class HCallbackProxy implements IInjectHook, Handler.Callback {
     }
 
     private Object getLaunchActivityItem(Object clientTransaction) {
-    List<Object> mActivityCallbacks = BRClientTransaction.get(clientTransaction).mActivityCallbacks();
-    // Add null check to prevent NPE
-    if (mActivityCallbacks == null) {
+        List<Object> mActivityCallbacks =
+                BRClientTransaction.get(clientTransaction).mActivityCallbacks();
+
+        if (mActivityCallbacks == null) {
+            Slog.w(TAG, "getLaunchActivityItem: null callbacks");
+            return null;
+        }
+
+        String target =
+                BRLaunchActivityItem.getRealClass().getName();
+
+        for (Object obj : mActivityCallbacks) {
+            if (obj == null) {
+                continue;
+            }
+
+            // getName() on both sides. getCanonicalName() drops the '$'
+            // and returns null for anonymous classes, so it never matched.
+            String name =
+                    obj.getClass().getName();
+
+            Slog.d(TAG, "callback: " + name);
+
+            if (target.equals(name)) {
+                return obj;
+            }
+        }
+
+        Slog.w(
+                TAG,
+                "getLaunchActivityItem: no " + target
+                        + " in " + mActivityCallbacks.size() + " callbacks"
+        );
+
         return null;
     }
-
-    for (Object obj : mActivityCallbacks) {
-        if (BRLaunchActivityItem.getRealClass().getName().equals(obj.getClass().getCanonicalName())) {
-            return obj;
-        }
-    }
-    return null;
-}
     private boolean handleLaunchActivity(Object client) {
     Object r;
     try {
