@@ -689,7 +689,7 @@ public void excpp(String pathWithArgs) {
          * exec used to race it, producing EACCES.
          */
         try {
-            Process chmod = new ProcessBuilder(
+            java.lang.Process chmod = new ProcessBuilder(
                     "/system/bin/chmod", "0755", elf.getAbsolutePath()
             ).redirectErrorStream(true).start();
             chmod.waitFor();
