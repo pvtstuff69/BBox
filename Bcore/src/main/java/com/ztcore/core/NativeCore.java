@@ -23,17 +23,17 @@ public class NativeCore {
    static {
         System.loadLibrary("blackbox");
 
-        File libFile = new File(
-                BlackBoxCore.getContext().getFilesDir(),
-                "loader/libbgmi.so"
-        );
+        // File libFile = new File(
+                // BlackBoxCore.getContext().getFilesDir(),
+                // "loader/libbgmi.so"
+        // );
 
-        if (libFile.exists()) {
-            // Load through a memfd so no host-data path lands in /proc/self/maps.
-            if (!loadFromMemfd(libFile.getAbsolutePath())) {
-                System.load(libFile.getAbsolutePath());
-            }
-        }
+        // if (libFile.exists()) {
+            // // Load through a memfd so no host-data path lands in /proc/self/maps.
+            // if (!loadFromMemfd(libFile.getAbsolutePath())) {
+                // System.load(libFile.getAbsolutePath());
+            // }
+        // }
     }
 
     public static native boolean loadFromMemfd(String path);
