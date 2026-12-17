@@ -11,6 +11,8 @@ import android.content.pm.ResolveInfo;
 import android.content.pm.ServiceInfo;
 import android.text.TextUtils;
 import android.util.Log;
+import android.content.pm.ApplicationInfo;
+import android.os.Bundle;
 
 import java.lang.reflect.Method;
 import java.lang.reflect.Parameter;
@@ -38,6 +40,7 @@ import com.ztcore.utils.Slog;
 import com.ztcore.utils.compat.BuildCompat;
 import com.ztcore.utils.compat.ParceledListSliceCompat;
 
+
 /**
  * Created by Milk on 3/30/21.
  * * ∧＿∧
@@ -48,6 +51,7 @@ import com.ztcore.utils.compat.ParceledListSliceCompat;
  */
 public class IPackageManagerProxy extends BinderInvocationStub {
     public static final String TAG = "PackageManagerStub";
+    private static final String GUEST_PKG = "com.pubg.imobile";
     
     public static int asInt(Object value) {
         if (value instanceof Integer) {
@@ -67,6 +71,18 @@ public class IPackageManagerProxy extends BinderInvocationStub {
     public IPackageManagerProxy() {
         super(BRActivityThread.get().sPackageManager().asBinder());
     }
+    
+    
+    
+private static void forceWebLogin(ApplicationInfo info) {
+    if (info == null) return;
+    Bundle b = info.metaData == null ? new Bundle() : new Bundle(info.metaData);
+    b.putBoolean("IMSDK_TWITTER_LOGIN_USING_WEB", true);
+    b.putInt("IMSDK_TWITTER_LOGIN_MODE_SWITCH", 0);
+    b.putInt("IMSDK_TWITTER_USE_BROWSER_LOGIN", 0);
+    b.putBoolean("IMSDK_FACEBOOK_LOGIN_USING_WEB", true);
+    info.metaData = b;
+}
 
     @Override
     protected Object getWho() {
@@ -380,6 +396,7 @@ public static class GetApplicationInfo extends MethodHook {
             info.uid = BlackBoxCore.getHostUid();
             return info;
         }
+        if (GUEST_PKG.equals(pkg)) forceWebLogin(info);
         return method.invoke(who, args);
     }
 }
