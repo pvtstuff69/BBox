@@ -555,6 +555,33 @@ public static class QueryIntentActivities extends MethodHook {
         return method.invoke(who, args);
     }
 }
+
+
+@ProxyMethod("queryIntentServices")
+public static class QueryIntentServices extends MethodHook {
+
+    @Override
+    protected Object hook(
+            Object who,
+            Method method,
+            Object[] args
+    ) throws Throwable {
+
+        Intent intent = (Intent) args[0];
+
+        int flags = MethodParameterUtils.toInt(args[2]);
+
+        List<ResolveInfo> services =
+                BlackBoxCore.getBPackageManager()
+                        .queryIntentServices(
+                                intent,
+                                flags,
+                                BActivityThread.getUserId()
+                        );
+
+        return ParceledListSliceCompat.create(services);
+    }
+}
     
     @ProxyMethod("getSharedLibraries")
     public static class GetSharedLibraries extends MethodHook {

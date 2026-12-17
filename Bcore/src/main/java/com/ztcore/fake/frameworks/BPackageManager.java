@@ -71,6 +71,7 @@ public class BPackageManager extends BlackManager<IBPackageManagerService> {
         }
         return null;
     }
+    
 
     public ResolveInfo resolveActivity(Intent intent, int flags, String resolvedType, int userId) {
         try {
@@ -107,6 +108,18 @@ public class BPackageManager extends BlackManager<IBPackageManagerService> {
         }
         return null;
     }
+    
+    public List<ResolveInfo> queryIntentServices(
+        Intent intent, int flags, int userId) {
+    try {
+        return getService().queryIntentServices(
+                intent, flags, userId
+        );
+    } catch (RemoteException e) {
+        crash(e);
+    }
+    return null;
+}
 
     public PackageInfo getPackageInfo(String packageName, int flags, int userId) {
         try {
