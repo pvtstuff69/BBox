@@ -56,13 +56,13 @@ static volatile sig_atomic_t relocate_rule_count = 0;
  *
  * VALID:
  *
- * /data/user/0/com.zero.test
- * /data/user/0/com.zero.test/files
+ * /data/user/0/com.google.ztrace
+ * /data/user/0/com.google.ztrace/files
  *
  * INVALID:
  *
- * /data/user/0/com.zero.test_backup
- * /data/user/0/com.zero.test2
+ * /data/user/0/com.google.ztrace_backup
+ * /data/user/0/com.google.ztrace2
  */
 static bool isPathPrefix(
         const char *path,

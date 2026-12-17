@@ -149,7 +149,7 @@ public class IOCore {
          *
          * Example:
          *
-         * /data/user/0/com.zero.test/localhost/...
+         * /data/user/0/com.google.ztrace/localhost/...
          */
         if (virtualRootFile != null) {
 
@@ -172,7 +172,7 @@ public class IOCore {
          *
          * Example:
          *
-         * /data/user/0/com.zero.test/virtual-data/...
+         * /data/user/0/com.google.ztrace/virtual-data/...
          */
         if (virtualDataRootFile != null) {
 
@@ -198,17 +198,17 @@ public class IOCore {
          *
          * This is the important fix for:
          *
-         * /data/user/0/com.zero.test/files/ano_tmp
+         * /data/user/0/com.google.ztrace/files/ano_tmp
          *
          * being created directly inside the host's real files dir.
          *
          * In a cloned process:
          *
-         * /data/user/0/com.zero.test/...
+         * /data/user/0/com.google.ztrace/...
          *
          * becomes:
          *
-         * /data/user/0/com.zero.test/virtual-data/
+         * /data/user/0/com.google.ztrace/virtual-data/
          *     data/user/0/com.pubg.imobile/...
          *
          * This translation is NOT put into mRedirectMap.
@@ -259,11 +259,11 @@ public class IOCore {
                  *
                  * Example:
                  *
-                 * /data/user/0/com.zero.test/files/ano_tmp
+                 * /data/user/0/com.google.ztrace/files/ano_tmp
                  *
                  * becomes:
                  *
-                 * /data/user/0/com.zero.test/virtual-data/
+                 * /data/user/0/com.google.ztrace/virtual-data/
                  *     data/user/0/com.pubg.imobile/files/ano_tmp
                  */
                 String hostPrefix =
@@ -628,7 +628,7 @@ if (!hostPackage.equals(packageName)
              *
              *       ↓
              *
-             * /data/user/0/com.zero.test/virtual-data/
+             * /data/user/0/com.google.ztrace/virtual-data/
              * data/user/0/com.pubg.imobile
              */
 

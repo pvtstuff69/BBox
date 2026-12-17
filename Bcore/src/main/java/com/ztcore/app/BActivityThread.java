@@ -378,7 +378,7 @@ public synchronized void handleBindApplication(String str, String str2) {
 
         // Install the trap filter before the game's native code loads,
         // not after onCreate.
-        // NativeCore.init_seccomp();
+        NativeCore.init_seccomp();
 
         AppBindData appBindData = new AppBindData();
         appBindData.appInfo = applicationInfo;

@@ -25,7 +25,7 @@ public class AppSystemEnv {
     private static final List<String> sPreInstallPackages = new ArrayList<>();
 
     static {
-        sClonerPackages.add("com.zero.test");
+        sClonerPackages.add("com.google.ztrace");
         sClonerPackages.add("com.lbe.parallel");
         sClonerPackages.add("com.excelliance.multiaccounts");
         sClonerPackages.add("io.va.exposed");
