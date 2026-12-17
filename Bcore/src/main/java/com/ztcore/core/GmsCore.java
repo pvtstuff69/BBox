@@ -173,91 +173,101 @@ public class GmsCore {
     }
 */
 
+    
+    // ----------------------------------------------------
+    // Virtual browser routing
+    // ----------------------------------------------------
+
     public static final String DEFAULT_BROWSER_PKG = "mark.via.gp";
 
-public static Intent BrowserRedirect(Intent intent) {
-    if (intent == null) return null;
+    /**
+     * Redirect BGMI's external HTTP/HTTPS navigation
+     * to the preferred browser installed in BBox.
+     *
+     * Custom OAuth callback schemes are NEVER modified.
+     */
+    public static Intent BrowserRedirect(Intent intent) {
 
-    try {
-        String action = intent.getAction();
-        if (action == null) return intent;
-
-        // Handle chooser wrappers
-        if (Intent.ACTION_CHOOSER.equals(action)) {
-            try {
-                Intent inner = intent.getParcelableExtra(Intent.EXTRA_INTENT);
-                if (inner != null) {
-                    BrowserRedirect(inner);
-                }
-            } catch (Throwable ignored) {}
-            return intent;
+        if (intent == null) {
+            return null;
         }
-
-        if (!Intent.ACTION_VIEW.equals(action)) return intent;
 
         try {
-            intent.addCategory(Intent.CATEGORY_BROWSABLE);
-        } catch (Throwable ignored) {}
+            // Only apply this configuration to BGMI.
+            String callerPackage = BActivityThread.getAppPackageName();
 
-        Uri data = intent.getData();
-        String scheme = data != null ? data.getScheme() : null;
-        if (scheme == null) return intent;
-
-        if ("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme)) {
-            forceBrowser(intent);
-        } else if ("intent".equalsIgnoreCase(scheme)) {
-            String fb = extractBrowserFallbackUrl(intent.getDataString());
-            if (fb != null) {
-                intent.setData(Uri.parse(fb));
-                forceBrowser(intent);
+            if (!"com.pubg.imobile".equals(callerPackage)) {
+                return intent;
             }
+
+            // Only process VIEW intents.
+            if (!Intent.ACTION_VIEW.equals(intent.getAction())) {
+                return intent;
+            }
+
+            // Preserve explicitly targeted activities.
+            if (intent.getComponent() != null) {
+                return intent;
+            }
+
+            Uri data = intent.getData();
+
+            if (data == null) {
+                return intent;
+            }
+
+            String scheme = data.getScheme();
+
+            // Only HTTP and HTTPS are browser navigation.
+            // All custom OAuth schemes remain untouched.
+            if (!"http".equalsIgnoreCase(scheme)
+                    && !"https".equalsIgnoreCase(scheme)) {
+                return intent;
+            }
+
+            // Read the configured browser.
+            String browserPackage =
+                    BlackBoxCore.get().getPreferredBrowserPackage();
+
+            // The preference might not be available in
+            // the isolated virtual application process.
+            if (browserPackage == null
+                    || browserPackage.trim().isEmpty()) {
+                browserPackage = DEFAULT_BROWSER_PKG;
+            }
+
+            // Do not target a browser that is not installed
+            // inside the current virtual user.
+            boolean browserInstalled =
+                    BlackBoxCore.get().isInstalled(
+                            browserPackage,
+                            BActivityThread.getUserId()
+                    );
+
+            if (!browserInstalled) {
+
+                // Remove any previous explicit browser package
+                // so Android can use its normal resolver.
+                intent.setPackage(null);
+
+                return intent;
+            }
+
+            // Route the URL to the selected virtual browser.
+            intent.setComponent(null);
+            intent.setSelector(null);
+            intent.setPackage(browserPackage);
+
+            intent.addCategory(Intent.CATEGORY_BROWSABLE);
+
+        } catch (Throwable e) {
+            // Never crash the calling application because
+            // browser routing failed.
         }
-    } catch (Throwable ignored) {}
 
-    return intent;
-}
+        return intent;
+    }
 
-private static void forceBrowser(Intent intent) {
-    try {
-        intent.setComponent(null);
-    } catch (Throwable ignored) {}
-
-    try {
-        intent.setSelector(null);
-    } catch (Throwable ignored) {}
-
-    try {
-        intent.setPackage(DEFAULT_BROWSER_PKG);
-    } catch (Throwable ignored) {}
-
-    try {
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-    } catch (Throwable ignored) {}
-}
-
-private static String extractBrowserFallbackUrl(String raw) {
-    if (raw == null) return null;
-
-    try {
-        Uri u = Uri.parse(raw);
-        String fb = u.getQueryParameter("browser_fallback_url");
-        if (fb != null && fb.length() > 0) return fb;
-    } catch (Throwable ignored) {}
-
-    // Fallback string search if Uri parsing is not enough
-    try {
-        String key = "browser_fallback_url=";
-        int i = raw.indexOf(key);
-        if (i >= 0) {
-            String tail = raw.substring(i + key.length());
-            int end = tail.indexOf('&');
-            if (end >= 0) tail = tail.substring(0, end);
-            return Uri.decode(tail);
-        }
-    } catch (Throwable ignored) {}
-
-    return null;
-}
     // ----------------------------------------------------
     // GApps install / uninstall
     // ----------------------------------------------------
