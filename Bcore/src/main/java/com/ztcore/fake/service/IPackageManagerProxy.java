@@ -144,6 +144,30 @@ private static void forceWebLogin(ApplicationInfo info) {
             String resolvedType = (String) args[1];
             int flags = MethodParameterUtils.toInt(args[2]);
             ResolveInfo resolveInfo = BlackBoxCore.getBPackageManager().resolveService(intent, flags, resolvedType, BActivityThread.getUserId());
+            
+            //added patch here
+            if (intent != null &&
+        "android.support.customtabs.action.CustomTabsService"
+                .equals(intent.getAction())) {
+
+    String result = resolveInfo == null
+            || resolveInfo.serviceInfo == null
+            ? "NOT_FOUND"
+            : resolveInfo.serviceInfo.packageName
+                + "/" + resolveInfo.serviceInfo.name;
+
+    Log.d("CTAB_DEBUG",
+            "package=" + intent.getPackage()
+            + ", user=" + BActivityThread.getUserId()
+            + ", virtualResult=" + result);
+
+    // Do not resolve a host browser's service
+    // as though it were installed virtually.
+    return resolveInfo;
+}
+            
+            
+            
             if (resolveInfo != null) {
                 return resolveInfo;
             }
